@@ -194,6 +194,8 @@ export default function App() {
       if (health?.storage === 'local-fs') setStorage('local-fs')
       else setStorage('edgeone-blob')
       setLoadError(null)
+      // Sweep attachment blobs that no note references anymore (old orphans).
+      void api.gcFiles().catch(() => {})
       if (!draftRef.current) {
         const first = sortNotes(loadedNotes.filter((note) => note.deletedAt === null))[0]
         if (first) {
@@ -420,7 +422,8 @@ export default function App() {
   }, [saveNow, updateDraft])
 
   const uploadImage = useCallback(async (file: File) => {
-    if (!draftRef.current) return
+    const target = draftRef.current
+    if (!target) return
     if (file.size > MAX_IMAGE_BYTES) {
       showToast('图片不能超过 5 MB')
       return
@@ -429,11 +432,15 @@ export default function App() {
     try {
       const uploaded = await api.uploadFile(file)
       const current = draftRef.current
-      if (current) {
-        const prefix = current.content && !current.content.endsWith('\n') ? '\n\n' : current.content ? '\n' : ''
-        const alt = uploaded.filename.replace(/[[\]]/g, '')
-        updateDraft({ content: `${current.content}${prefix}![${alt}](${uploaded.url})\n` })
+      if (!current || current.id !== target.id) {
+        // The user moved to another note while uploading; drop the orphan blob.
+        void api.deleteFile(uploaded.id).catch(() => {})
+        showToast('已切换笔记，图片未插入')
+        return
       }
+      const prefix = current.content && !current.content.endsWith('\n') ? '\n\n' : current.content ? '\n' : ''
+      const alt = uploaded.filename.replace(/[[\]]/g, '')
+      updateDraft({ content: `${current.content}${prefix}![${alt}](${uploaded.url})\n` })
       showToast('图片已上传到 EdgeOne Blob 存储')
     } catch (error) {
       showToast(error instanceof Error ? error.message : '图片上传失败')

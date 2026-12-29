@@ -97,4 +97,9 @@ export const api = {
     form.append('file', file, file.name || 'image')
     return request<UploadedFile>('/api/files', { method: 'POST', body: form })
   },
+
+  deleteFile: (id: string) => request<{ ok: boolean }>(`/api/files/${id}`, { method: 'DELETE' }),
+
+  /** Removes Blob objects for attachments no note references anymore. */
+  gcFiles: () => request<{ ok: boolean; removed: number }>('/api/files/gc', jsonInit('POST', {})),
 }

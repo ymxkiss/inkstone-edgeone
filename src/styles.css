@@ -973,9 +973,7 @@ button {
 }
 
 .markdown-body li.task-list-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  display: block;
   margin-left: -1.35em;
   list-style: none;
 }
@@ -983,8 +981,15 @@ button {
 .markdown-body li.task-list-item input[type="checkbox"] {
   width: 14px;
   height: 14px;
-  margin-top: 7px;
+  margin: 0 7px 0 0;
+  vertical-align: -1px;
   accent-color: var(--accent);
+}
+
+.markdown-body li.task-list-item > label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
 }
 
 .markdown-body code {
@@ -1055,6 +1060,395 @@ button {
   font-style: italic;
 }
 
+/* --------------------------------------------- extended markdown syntax */
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  scroll-margin-top: 18px;
+}
+
+.markdown-body h5 {
+  margin: 18px 0 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.markdown-body h6 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+
+.markdown-body a:hover {
+  color: var(--accent-strong);
+}
+
+.markdown-body del,
+.markdown-body s {
+  color: var(--muted);
+  text-decoration-thickness: 1px;
+}
+
+.markdown-body mark {
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: rgba(217, 164, 65, 0.34);
+  color: inherit;
+}
+
+.markdown-body ins {
+  text-decoration: underline;
+  text-decoration-color: var(--ok);
+  text-underline-offset: 3px;
+}
+
+.markdown-body sub,
+.markdown-body sup {
+  font-size: 0.75em;
+  line-height: 0;
+}
+
+.markdown-body ul ul,
+.markdown-body ul ol,
+.markdown-body ol ul,
+.markdown-body ol ol {
+  margin: 4px 0;
+}
+
+.markdown-body li > p {
+  margin: 4px 0;
+}
+
+.markdown-body li::marker {
+  color: var(--accent-bright);
+}
+
+.markdown-body blockquote blockquote {
+  margin: 8px 0;
+}
+
+.markdown-body figure {
+  margin: 18px 0;
+  text-align: center;
+}
+
+.markdown-body figure img {
+  margin: 0 auto;
+}
+
+.markdown-body figcaption {
+  margin-top: 6px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.markdown-body img {
+  cursor: zoom-in;
+}
+
+/* code blocks with language label and copy button */
+
+.markdown-body .code-block {
+  margin: 18px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--code-bg);
+  overflow: hidden;
+}
+
+.markdown-body .code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.markdown-body .code-lang {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.markdown-body .code-copy {
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.markdown-body .code-copy:hover {
+  color: var(--accent);
+  border-color: var(--accent-bright);
+}
+
+.markdown-body .code-copy.copied {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.markdown-body pre {
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* tables wrapped for horizontal scrolling and column alignment */
+
+.markdown-body .table-wrap {
+  margin: 18px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.markdown-body .table-wrap table {
+  margin: 0;
+}
+
+.markdown-body .table-wrap th,
+.markdown-body .table-wrap td {
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown-body .table-wrap th:last-child,
+.markdown-body .table-wrap td:last-child {
+  border-right: 0;
+}
+
+.markdown-body .table-wrap tr:last-child td,
+.markdown-body .table-wrap tr:last-child th {
+  border-bottom: 0;
+}
+
+.markdown-body .align-left {
+  text-align: left;
+}
+
+.markdown-body .align-center {
+  text-align: center;
+}
+
+.markdown-body .align-right {
+  text-align: right;
+}
+
+/* callouts: > [!NOTE] 标题 */
+
+.markdown-body .callout {
+  --callout-color: var(--accent);
+  margin: 18px 0;
+  padding: 12px 16px 12px 18px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--callout-color);
+  border-radius: 0 10px 10px 0;
+  background: var(--panel);
+  background: color-mix(in srgb, var(--callout-color) 8%, var(--paper));
+  color: var(--ink-2);
+}
+
+.markdown-body .callout-note { --callout-color: #4a7fb5; }
+.markdown-body .callout-tip { --callout-color: #3f7d4f; }
+.markdown-body .callout-important { --callout-color: #7a4f9a; }
+.markdown-body .callout-warning { --callout-color: #b7791f; }
+.markdown-body .callout-caution { --callout-color: #c0392b; }
+
+[data-theme="dark"] .markdown-body .callout-note { --callout-color: #7aa7d6; }
+[data-theme="dark"] .markdown-body .callout-tip { --callout-color: #7fbf8f; }
+[data-theme="dark"] .markdown-body .callout-important { --callout-color: #b894dd; }
+[data-theme="dark"] .markdown-body .callout-warning { --callout-color: #e0b15a; }
+[data-theme="dark"] .markdown-body .callout-caution { --callout-color: #e8705f; }
+
+.markdown-body .callout-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 4px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--callout-color);
+}
+
+.markdown-body .callout-title::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--callout-color);
+}
+
+.markdown-body details.callout > summary.callout-title {
+  margin-bottom: 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.markdown-body details.callout > summary.callout-title::-webkit-details-marker {
+  display: none;
+}
+
+.markdown-body details.callout > summary.callout-title::after {
+  content: "+";
+  margin-left: auto;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--callout-color);
+}
+
+.markdown-body details.callout[open] > summary.callout-title {
+  margin-bottom: 6px;
+}
+
+.markdown-body details.callout[open] > summary.callout-title::after {
+  content: "−";
+}
+
+.markdown-body .callout-content > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body .callout-content > :last-child {
+  margin-bottom: 0;
+}
+
+/* footnotes */
+
+.markdown-body .footnotes-sep {
+  display: none;
+}
+
+.markdown-body .footnotes {
+  margin-top: 34px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 0.9em;
+  color: var(--ink-2);
+}
+
+.markdown-body .footnotes-list {
+  padding-left: 1.4em;
+}
+
+.markdown-body .footnote-item {
+  margin: 4px 0;
+}
+
+.markdown-body .footnote-ref {
+  padding: 0 1px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.markdown-body .footnote-backref {
+  margin-left: 4px;
+  text-decoration: none;
+}
+
+/* math (KaTeX) */
+
+.markdown-body .math-inline {
+  padding: 0 1px;
+}
+
+.markdown-body .math-display,
+.markdown-body .math-block {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.markdown-body .math-block {
+  margin: 18px 0;
+  padding: 4px 0;
+  text-align: center;
+}
+
+.markdown-body .math-block .katex-display {
+  margin: 0;
+}
+
+.markdown-body .katex {
+  font-size: 1.08em;
+}
+
+.markdown-body .math-error {
+  color: var(--danger);
+}
+
+/* image lightbox */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 34px;
+  background: rgba(12, 10, 9, 0.84);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+}
+
+.lightbox img {
+  max-width: min(94vw, 1400px);
+  max-height: 84vh;
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  cursor: default;
+}
+
+.lightbox-caption {
+  max-width: min(90vw, 900px);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+  text-align: center;
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  cursor: pointer;
+}
+
+.lightbox-close:hover {
+  background: rgba(0, 0, 0, 0.55);
+}
+
 /* highlight.js tokens */
 
 .hljs-keyword,
@@ -1093,6 +1487,27 @@ button {
 .hljs-meta {
   color: var(--faint);
   font-style: italic;
+}
+
+.hljs-property,
+.hljs-params {
+  color: var(--ink-2);
+}
+
+.hljs-deletion {
+  color: var(--danger);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 700;
+}
+
+.hljs-addition {
+  background: rgba(63, 125, 79, 0.16);
 }
 
 /* -------------------------------------------------------------- status bar */
