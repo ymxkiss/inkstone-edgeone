@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, FilePlus2, Loader2, RefreshCw } from 'lucide-react'
 import { api, ApiError, setUnauthorizedHandler } from './api'
-import { Editor } from './components/Editor'
+import { Editor, type EditorHandle } from './components/Editor'
+import { EditorToolbar } from './components/EditorToolbar'
 import { LoginPage } from './components/LoginPage'
 import { PasswordDialog } from './components/PasswordDialog'
 import { Preview } from './components/Preview'
@@ -71,6 +72,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [editorScroller, setEditorScroller] = useState<HTMLElement | null>(null)
 
   const draftRef = useRef<Draft | null>(null)
   const notesRef = useRef<Note[]>([])
@@ -80,6 +82,8 @@ export default function App() {
   const saveTimerRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const editorRef = useRef<EditorHandle>(null)
+  const previewPaneRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     notesRef.current = notes
@@ -562,6 +566,57 @@ export default function App() {
   const trashed = Boolean(activeNote?.deletedAt)
   const storageLabel = storage === 'local-fs' ? '本地文件 · 开发模式' : 'EdgeOne Blob 存储'
 
+  // Keep the editor and preview scrolled to the same relative position in split view.
+  useEffect(() => {
+    if (mode !== 'split' || activeId === null || trashed) return
+    const previewPane = previewPaneRef.current
+    if (!editorScroller || !previewPane) return
+
+    editorScroller.scrollTop = 0
+    previewPane.scrollTop = 0
+
+    let expectedEditor: number | null = null
+    let expectedPreview: number | null = null
+    const maxScroll = (element: HTMLElement) => Math.max(0, element.scrollHeight - element.clientHeight)
+
+    const onEditorScroll = () => {
+      if (expectedEditor !== null) {
+        const expected = expectedEditor
+        expectedEditor = null
+        if (Math.abs(editorScroller.scrollTop - expected) <= 1.5) return
+      }
+      const maxEditor = maxScroll(editorScroller)
+      const maxPreview = maxScroll(previewPane)
+      if (maxEditor <= 0 || maxPreview <= 0) return
+      const target = (editorScroller.scrollTop / maxEditor) * maxPreview
+      if (Math.abs(previewPane.scrollTop - target) < 0.5) return
+      expectedPreview = target
+      previewPane.scrollTop = target
+    }
+
+    const onPreviewScroll = () => {
+      if (expectedPreview !== null) {
+        const expected = expectedPreview
+        expectedPreview = null
+        if (Math.abs(previewPane.scrollTop - expected) <= 1.5) return
+      }
+      const maxEditor = maxScroll(editorScroller)
+      const maxPreview = maxScroll(previewPane)
+      if (maxEditor <= 0 || maxPreview <= 0) return
+      const target = (previewPane.scrollTop / maxPreview) * maxEditor
+      if (Math.abs(editorScroller.scrollTop - target) < 0.5) return
+      expectedEditor = target
+      editorScroller.scrollTop = target
+    }
+
+    editorScroller.addEventListener('scroll', onEditorScroll, { passive: true })
+    previewPane.addEventListener('scroll', onPreviewScroll, { passive: true })
+    return () => {
+      editorScroller.removeEventListener('scroll', onEditorScroll)
+      previewPane.removeEventListener('scroll', onPreviewScroll)
+    }
+  }, [mode, activeId, trashed, editorScroller])
+
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
@@ -691,18 +746,24 @@ export default function App() {
             <div className={`panes mode-${mode}`}>
               {(mode === 'edit' || mode === 'split') && (
                 <div className="editor-pane">
+                  <EditorToolbar
+                    runCommand={(command, focus) => { editorRef.current?.run(command, focus) }}
+                    onPickImage={() => fileInputRef.current?.click()}
+                  />
                   <Editor
+                    ref={editorRef}
                     key={draft.id}
                     value={draft.content}
                     placeholder="开始写点什么… 支持 Markdown，也可以直接粘贴图片"
                     onChange={(content) => updateDraft({ content })}
                     onSave={() => { void saveNow() }}
                     onPasteImage={(file) => { void uploadImage(file) }}
+                    onScrollerReady={setEditorScroller}
                   />
                 </div>
               )}
               {(mode === 'preview' || mode === 'split') && (
-                <div className="preview-pane">
+                <div className="preview-pane" ref={mode === 'split' ? previewPaneRef : undefined}>
                   <Preview content={draft.content} />
                 </div>
               )}
