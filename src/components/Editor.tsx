@@ -1,10 +1,17 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react'
 import { EditorState } from '@codemirror/state'
 import { EditorView, drawSelection, dropCursor, keymap, placeholder } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { search, searchKeymap } from '@codemirror/search'
 import { markdown } from '@codemirror/lang-markdown'
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags as t } from '@lezer/highlight'
+
+export interface EditorHandle {
+  run: (command: (view: EditorView) => boolean, focus?: boolean) => boolean
+  focus: () => void
+  getScroller: () => HTMLElement | null
+}
 
 interface EditorProps {
   value: string
@@ -12,6 +19,8 @@ interface EditorProps {
   onChange: (value: string) => void
   onSave: () => void
   onPasteImage: (file: File) => void
+  onScrollerReady?: (scroller: HTMLElement | null) => void
+  ref?: Ref<EditorHandle>
 }
 
 const highlightStyle = HighlightStyle.define([
@@ -26,6 +35,24 @@ const highlightStyle = HighlightStyle.define([
   { tag: [t.list, t.meta, t.processingInstruction], color: 'var(--accent)' },
   { tag: t.comment, color: 'var(--faint)' },
 ])
+
+const phrases = EditorState.phrases.of({
+  Find: '查找',
+  Replace: '替换',
+  next: '下一个',
+  previous: '上一个',
+  all: '全部',
+  'match case': '区分大小写',
+  'by word': '全词匹配',
+  regexp: '正则',
+  replace: '替换',
+  'replace all': '全部替换',
+  close: '关闭',
+  'current match': '当前匹配',
+  'on line': '所在行',
+  'Go to line': '跳转到行',
+  go: '跳转',
+})
 
 const editorTheme = EditorView.theme({
   '&': {
@@ -56,11 +83,23 @@ const editorTheme = EditorView.theme({
   '.cm-panels': { backgroundColor: 'var(--panel)', color: 'var(--ink)' },
 })
 
-export function Editor({ value, placeholder: placeholderText, onChange, onSave, onPasteImage }: EditorProps) {
+export function Editor({ value, placeholder: placeholderText, onChange, onSave, onPasteImage, onScrollerReady, ref }: EditorProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
-  const handlersRef = useRef({ onChange, onSave, onPasteImage })
-  handlersRef.current = { onChange, onSave, onPasteImage }
+  const handlersRef = useRef({ onChange, onSave, onPasteImage, onScrollerReady })
+  handlersRef.current = { onChange, onSave, onPasteImage, onScrollerReady }
+
+  useImperativeHandle(ref, () => ({
+    run: (command, focus = true) => {
+      const view = viewRef.current
+      if (!view) return false
+      const result = command(view)
+      if (focus) view.focus()
+      return result
+    },
+    focus: () => viewRef.current?.focus(),
+    getScroller: () => viewRef.current?.scrollDOM ?? null,
+  }), [])
 
   useEffect(() => {
     const host = hostRef.current
@@ -75,6 +114,8 @@ export function Editor({ value, placeholder: placeholderText, onChange, onSave, 
           drawSelection(),
           dropCursor(),
           EditorView.lineWrapping,
+          phrases,
+          search({ top: true }),
           markdown(),
           syntaxHighlighting(highlightStyle),
           editorTheme,
@@ -88,6 +129,7 @@ export function Editor({ value, placeholder: placeholderText, onChange, onSave, 
                 return true
               },
             },
+            ...searchKeymap,
             ...defaultKeymap,
             ...historyKeymap,
             indentWithTab,
@@ -116,7 +158,9 @@ export function Editor({ value, placeholder: placeholderText, onChange, onSave, 
       }),
     })
     viewRef.current = view
+    handlersRef.current.onScrollerReady?.(view.scrollDOM)
     return () => {
+      handlersRef.current.onScrollerReady?.(null)
       view.destroy()
       viewRef.current = null
     }
