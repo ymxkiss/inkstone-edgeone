@@ -322,6 +322,69 @@ function folderKey(id) {
   return `folders/${id}.json`
 }
 
+// Attachment ids referenced from note markdown: ![alt](/api/files/<id>)
+function collectFileIds(content) {
+  const ids = new Set()
+  if (typeof content !== 'string' || !content) return ids
+  for (const match of content.matchAll(/\/api\/files\/([A-Za-z0-9_-]+)/g)) {
+    ids.add(match[1])
+  }
+  return ids
+}
+
+// Deletes the given attachments unless some other note still references them.
+// Notes in the trash still count as references so they can be restored intact.
+async function removeUnreferencedFiles(kv, candidateIds) {
+  const candidates = [...new Set(candidateIds)].filter(Boolean)
+  if (!candidates.length) return 0
+  const notes = await listNotes(kv)
+  const referenced = new Set()
+  for (const note of notes) {
+    for (const id of collectFileIds(note.content)) referenced.add(id)
+  }
+  let removed = 0
+  for (const id of candidates) {
+    if (referenced.has(id)) continue
+    await kv.remove(`files/${id}`)
+    await kv.remove(`file-meta/${id}.json`)
+    removed += 1
+  }
+  return removed
+}
+
+// Sweeps attachments that no note references. Recently uploaded files get a
+// grace period so an image pasted right before a page reload is not lost
+// while its note autosave is still in flight.
+async function collectGarbageFiles(kv, graceMs = 60 * 60 * 1000) {
+  const notes = await listNotes(kv)
+  const referenced = new Set()
+  for (const note of notes) {
+    for (const id of collectFileIds(note.content)) referenced.add(id)
+  }
+  const now = Date.now()
+  const metaKeys = await kv.list('file-meta/')
+  const metaIds = new Set()
+  let removed = 0
+  for (const key of metaKeys) {
+    const id = key.slice('file-meta/'.length).replace(/\.json$/, '')
+    metaIds.add(id)
+    if (referenced.has(id)) continue
+    const meta = await kv.getJSON(key)
+    if (meta && typeof meta.createdAt === 'number' && now - meta.createdAt < graceMs) continue
+    await kv.remove(`files/${id}`)
+    await kv.remove(key)
+    removed += 1
+  }
+  const fileKeys = await kv.list('files/')
+  for (const key of fileKeys) {
+    const id = key.slice('files/'.length)
+    if (referenced.has(id) || metaIds.has(id)) continue
+    await kv.remove(key)
+    removed += 1
+  }
+  return removed
+}
+
 const WELCOME_CONTENT = `# 欢迎使用 Inkstone
 
 这是一个运行在 **EdgeOne Makers** 上的 Markdown 笔记本。所有内容都存放在 EdgeOne Blob 存储里，输入时自动保存，不需要手动点「保存」。
@@ -342,7 +405,15 @@ const WELCOME_CONTENT = `# 欢迎使用 Inkstone
 | --- | --- |
 | \`**加粗**\` | **加粗** |
 | \`*斜体*\` | *斜体* |
+| \`~~删除线~~\` | ~~删除线~~ |
+| \`==高亮==\` | ==高亮== |
+| \`$E = mc^2$\` | $E = mc^2$ |
 | \`\`\`代码\`\`\` | \`代码\` |
+
+> [!TIP] 提示块
+> 支持提示块、脚注[^1]、数学公式与代码高亮。
+
+[^1]: 脚注会自动收在笔记末尾。
 
 \`\`\`ts
 // 自动保存：停止输入约 0.8 秒后写入存储
@@ -438,7 +509,20 @@ async function updateNote(kv, id, body) {
     updatedAt: Date.now(),
   }
   await kv.putJSON(noteKey(id), next)
-  return { note: next }
+  // Removing an image from the markdown releases its Blob objects right away.
+  const previousIds = collectFileIds(existing.content)
+  const nextIds = collectFileIds(nextContent)
+  const detached = [...previousIds].filter((fileId) => !nextIds.has(fileId))
+  let removedFiles = 0
+  if (detached.length) {
+    try {
+      removedFiles = await removeUnreferencedFiles(kv, detached)
+    } catch (error) {
+      // The note itself is saved; orphaned blobs are swept by the next GC run.
+      console.warn('[inkstone] attachment cleanup failed:', error)
+    }
+  }
+  return { note: next, removedFiles }
 }
 
 // ---------------------------------------------------------------------------
@@ -594,7 +678,14 @@ export async function onRequest(context) {
         if (!existing) return fail(404, 'not_found', '笔记不存在')
         if (url.searchParams.get('permanent') === '1') {
           await kv.remove(noteKey(id))
-          return json({ ok: true, purged: true })
+          // The note is gone for good, so release every image it still owned.
+          let removedFiles = 0
+          try {
+            removedFiles = await removeUnreferencedFiles(kv, collectFileIds(existing.content))
+          } catch (error) {
+            console.warn('[inkstone] attachment cleanup failed:', error)
+          }
+          return json({ ok: true, purged: true, removedFiles })
         }
         const trashed = {
           ...existing,
@@ -655,6 +746,11 @@ export async function onRequest(context) {
       return json({ ok: true })
     }
 
+    if (method === 'POST' && pathname === '/files/gc') {
+      const removed = await collectGarbageFiles(kv)
+      return json({ ok: true, removed })
+    }
+
     if (method === 'POST' && pathname === '/files') {
       let form
       try {
@@ -680,6 +776,12 @@ export async function onRequest(context) {
     }
 
     match = /^\/files\/([A-Za-z0-9_-]+)$/.exec(pathname)
+    if (match && method === 'DELETE') {
+      const id = match[1]
+      await kv.remove(`files/${id}`)
+      await kv.remove(`file-meta/${id}.json`)
+      return json({ ok: true })
+    }
     if (match && method === 'GET') {
       const id = match[1]
       const meta = await kv.getJSON(`file-meta/${id}.json`)
